@@ -43,6 +43,7 @@ Tools are marked per **OffSec's OSCP+ Exam Guide** (not my own judgement). OffSe
 | `netexec` | ✅ | **On OffSec allowed list** (as CrackMapExec/NetExec) |
 | `eyewitness` | ✅ | Screenshots + headers + default-cred ID for web/RDP/VNC — visual recon |
 | `bloodhound` | ✅ | **On OffSec allowed list** — AD attack-path analysis (BloodHound CE: pulls in `neo4j` + `postgresql`) |
+| `python3-impacket` | ✅ | Protocol library — dependency for targetedKerberoast, pywhisker, and others |
 | `sstimap` | 🚫 | **PROHIBITED** — SQLmap-class auto-exploit for SSTI |
 | `chisel-common-binaries` | ✅ | Prebuilt chisel binaries |
 | `golang-go` | ✅ | Go toolchain |
@@ -86,6 +87,7 @@ Also from `XSStrike/requirements.txt`: `python-Levenshtein`, `prettytable`, `req
 | `wenum` | ✅ | Fuzzer (equivalent to allowed DirBuster/gobuster) |
 | `gopherus3` | ✅ | Generates SSRF **payloads** — operator manually delivers them |
 | `droopescan` | ✅ | CMS version/plugin enumeration (Drupal, Silverstripe, WordPress, Joomla) |
+| `pywhisker` | ✅ | Shadow Credentials attack — (re)sets `msDS-KeyCredentialLink` for cert-based auth |
 
 Note on `gopherus3`: it doesn't auto-exploit — it generates payload strings you paste into your own request. Analogous to using `revshells.com` to build a reverse shell. Not a SQLmap-class tool.
 
@@ -108,6 +110,7 @@ Note on `droopescan`: its `cement` dependency (old release) imports the Python 2
 | `/opt/XSStrike/` | 🚫 | **PROHIBITED** — SQLmap-class auto-exploit for XSS |
 | `/opt/XXEinjector/` | 🚫 | **PROHIBITED** — SQLmap-class auto-exploit for XXE |
 | `/opt/joomla-bruteforce/` | ✅ | Joomla admin login brute force — single-purpose, not auto-exploit |
+| `/opt/targetedKerberoast/` | ✅ | **On OffSec allowed list** — Kerberoasts every reachable SPN account in one pass |
 | `/opt/BloodHound-Legacy/` | ✅ | **On OffSec allowed list** — classic standalone GUI, frozen at v4.3.1 |
 
 ### Wrappers on `/usr/local/bin/`
@@ -118,6 +121,7 @@ Note on `droopescan`: its `cement` dependency (old release) imports the Python 2
 | `xsstrike` | 🚫 | Shim → `python3 /opt/XSStrike/xsstrike.py` |
 | `xxeinjector` | 🚫 | Shim → `ruby /opt/XXEinjector/XXEinjector.rb` |
 | `joomla-bruteforce` | ✅ | Shim → `python3 /opt/joomla-bruteforce/joomla-brute.py` |
+| `targetedKerberoast` | ✅ | Shim → `python3 /opt/targetedKerberoast/targetedKerberoast.py` |
 | `bloodhound-legacy` | ✅ | Shim → `/opt/BloodHound-Legacy/BloodHound --no-sandbox` |
 | `bloodhound-start`, `bloodhound-setup` | ✅ | BloodHound CE (from apt package `bloodhound`) |
 | `update-toolkit` | ✅ | Updates CyberChef + HackTricks (also runs weekly via systemd timer) |
@@ -231,7 +235,7 @@ Policy files: `/usr/lib/firefox-esr/distribution/policies.json` and `/etc/firefo
 | apt tools | `sudo apt update && sudo apt upgrade` |
 | Everything else | `sudo update-toolkit` (also runs weekly via `update-toolkit.timer`) |
 
-`update-toolkit` covers: pipx tools, pip libraries, /opt git clones (XSStrike, XXEinjector, joomla-bruteforce), all GitHub release binaries (including Obsidian and RustScan), raw GitHub scripts, CyberChef (docker pull), and HackTricks (git pull + container restart).
+`update-toolkit` covers: pipx tools, pip libraries, /opt git clones (XSStrike, XXEinjector, joomla-bruteforce, targetedKerberoast), all GitHub release binaries (including Obsidian and RustScan), raw GitHub scripts, CyberChef (docker pull), and HackTricks (git pull + container restart).
 
 ---
 
@@ -367,7 +371,7 @@ All ✅ for OSCP+ (utility scripts, editors, legacy tools).
 - ⚠️ **No spoofing** — IP, ARP, DNS, NBNS, etc.
 
 **All the ⚡ tools I originally flagged are actually ✅ ALLOWED on OSCP+:**
-mimikatz, Rubeus, kerbrute, netexec, all Sharp* tools, all Potato exploits, PrintSpoofer, SpoolSample, Snaffler, gopherus3 (payload gen only), hashgrab (forced-auth file generator — not network poisoning, so distinct from the Responder restriction above), KvcForensic, DomainPasswordSpray, Invoke-Kerberoast, etc.
+mimikatz, Rubeus, kerbrute, netexec, all Sharp* tools, all Potato exploits, PrintSpoofer, SpoolSample, Snaffler, gopherus3 (payload gen only), hashgrab (forced-auth file generator — not network poisoning, so distinct from the Responder restriction above), KvcForensic, DomainPasswordSpray, Invoke-Kerberoast, targetedKerberoast, pywhisker (Shadow Credentials), etc.
 
 The OSCP+ line isn't "does it automate anything?" — it's "does it automate the vulnerability discovery → exploitation chain like SQLmap does?" Almost none of the AD/privesc tools do that. They're targeted single-purpose exploits or enumeration, both of which OffSec explicitly permits.
 
@@ -389,6 +393,8 @@ The OSCP+ line isn't "does it automate anything?" — it's "does it automate the
 | `xsstrike` | 🚫 | XSS | wrapper |
 | `xxeinjector` | 🚫 | XXE | wrapper |
 | `joomla-bruteforce` | ✅ | Joomla admin login brute force | wrapper |
+| `targetedKerberoast` | ✅ | Kerberoast every SPN account reachable, no TGT needed first | wrapper |
+| `pywhisker` | ✅ | Shadow Credentials — add/list/remove `msDS-KeyCredentialLink` | pipx |
 | `gopherus3` | ✅ | SSRF payloads | pipx |
 | `ldapsearch-ad.py` | ✅ | AD LDAP enum | pipx |
 | `ldeep` | ✅ | In-depth AD LDAP enum (LAPS, silos, SCCM, etc.) | pipx |

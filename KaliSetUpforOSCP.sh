@@ -64,6 +64,7 @@ $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y \
     netexec \
     eyewitness \
     bloodhound \
+    python3-impacket \
     sstimap \
     chisel-common-binaries \
     golang-go \
@@ -95,8 +96,10 @@ $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y \
 #   - pycryptodome        : crypto backend for ldapsearch-ad NTLM auth
 #   - gssapi              : Python GSSAPI bindings — enables Kerberos auth
 #                           via ldap3 and impacket (needs libkrb5-dev at build)
+#   - rich                : terminal formatting, required by targetedKerberoast.py
+#                           (impacket itself comes from apt: python3-impacket)
 
-log "Installing Python libraries (python-ldap, pyasn1*, pylnk3, ldap3, pycryptodome, gssapi)..."
+log "Installing Python libraries (python-ldap, pyasn1*, pylnk3, ldap3, pycryptodome, gssapi, rich)..."
 $SUDO pip install --break-system-packages \
     python-ldap \
     'pyasn1>=0.4.5' \
@@ -104,7 +107,8 @@ $SUDO pip install --break-system-packages \
     pylnk3 \
     ldap3 \
     pycryptodome \
-    gssapi
+    gssapi \
+    rich
 
 pipx ensurepath
 
@@ -350,8 +354,8 @@ force_fetch() {
 log "Upgrading pipx tools..."
 # upgrade-all handles PyPI-sourced packages (ldapsearchad, ldeep, bloodyAD)
 pipx upgrade-all --quiet 2>/dev/null || true
-# Git-sourced packages (wenum, gopherus3) need reinstall to pick up new commits
-for pkg in wenum gopherus3; do
+# Git-sourced packages (wenum, gopherus3, pywhisker) need reinstall to pick up new commits
+for pkg in wenum gopherus3 pywhisker; do
     pipx reinstall "$pkg" --quiet 2>/dev/null \
         && ok "$pkg (git reinstall)" \
         || warn "$pkg reinstall failed"
@@ -364,9 +368,9 @@ pip install --break-system-packages --upgrade --quiet \
     pylnk3 ldap3 pycryptodome gssapi \
     && ok "pip libraries"
 
-# ---- 3. /opt git clones (XSStrike, XXEinjector, joomla-bruteforce) ---------
+# ---- 3. /opt git clones (XSStrike, XXEinjector, joomla-bruteforce, targetedKerberoast) ---------
 log "Updating /opt git clones..."
-for repo in XSStrike XXEinjector joomla-bruteforce; do
+for repo in XSStrike XXEinjector joomla-bruteforce targetedKerberoast; do
     if [ -d "/opt/$repo" ]; then
         OUT=$(git -C "/opt/$repo" pull --ff-only --quiet 2>&1)
         echo "$OUT" | grep -q "Already up to date" && skip "$repo" || ok "$repo pulled"
@@ -1045,6 +1049,15 @@ fi
 pipx inject droopescan "cement==2.10.14" setuptools --force >/dev/null 2>&1 \
     || warn "droopescan: cement pin failed (may not run on this Python version)"
 
+# ---- pywhisker (Shadow Credentials attack: msDS-KeyCredentialLink) ----------
+# Proper setup.py with a console_scripts entry point, so pipx handles its own
+# deps (impacket, ldap3, ldapdomaindump, dsinternals, rich) in an isolated venv.
+# Exposes 'pywhisker' on PATH.
+echo "  pywhisker..."
+if ! command -v pywhisker >/dev/null 2>&1; then
+    pipx install git+https://github.com/ShutdownRepo/pywhisker || warn "pipx install pywhisker failed"
+fi
+
 # ---- XSStrike (XSS scanner) -------------------------------------------------
 # Full repo (imports from core/, db/, plugins/ — not single-file). Not on PyPI,
 # so pipx is unsuitable. Cloned to /opt/XSStrike with a wrapper on PATH.
@@ -1101,6 +1114,25 @@ if [ ! -f /usr/local/bin/joomla-bruteforce ]; then
     printf '#!/bin/bash\nexec python3 /opt/joomla-bruteforce/joomla-brute.py "$@"\n' \
         | $SUDO tee /usr/local/bin/joomla-bruteforce >/dev/null
     $SUDO chmod +x /usr/local/bin/joomla-bruteforce
+fi
+
+# ---- targetedKerberoast (ShutdownRepo) ---------------------------------------
+# Kerberoasts every user with an SPN it can authenticate as, without needing a
+# domain account's TGT first (AS-REP-style asktgt + roast in one pass). Single
+# .py file, no setup.py — deps: ldap3/pyasn1/pycryptodome (already pip-installed
+# above), impacket (apt: python3-impacket), rich (pip, added above).
+echo "  targetedKerberoast..."
+if [ ! -d /opt/targetedKerberoast ]; then
+    $SUDO git clone --depth 1 https://github.com/ShutdownRepo/targetedKerberoast /opt/targetedKerberoast \
+        || warn "  targetedKerberoast clone failed"
+else
+    $SUDO git -C /opt/targetedKerberoast pull --ff-only >/dev/null 2>&1 || true
+fi
+# /usr/local/bin/targetedKerberoast wrapper
+if [ -f /opt/targetedKerberoast/targetedKerberoast.py ] && [ ! -f /usr/local/bin/targetedKerberoast ]; then
+    printf '#!/bin/bash\nexec python3 /opt/targetedKerberoast/targetedKerberoast.py "$@"\n' \
+        | $SUDO tee /usr/local/bin/targetedKerberoast >/dev/null
+    $SUDO chmod +x /usr/local/bin/targetedKerberoast
 fi
 
 # ---- BloodHound Legacy (frozen at v4.3.1, FOSS GUI) --------------------------
