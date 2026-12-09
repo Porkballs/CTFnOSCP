@@ -24,6 +24,17 @@ Tools are marked per **OffSec's OSCP+ Exam Guide** (not my own judgement). OffSe
 
 ---
 
+## ⚡ Air-gapped prompt
+
+The script's first question: **"Is this Kali box air-gapped (no internet once deployed)? [y/N]"**
+
+- **Yes** → Docker is enabled and HackTricks + HackTricks Cloud + CyberChef are installed as persistent containers, so the full offline reference set is available with no connectivity. Answer is persisted to `/opt/.toolkit-airgapped` so the weekly `update-toolkit` timer knows to keep updating them.
+- **No / default** → Docker is never enabled and none of the three containers are installed — on a normally-connected box the same sites are a browser tab away, so there's no reason to carry the disk/bandwidth/maintenance cost. `update-toolkit` skips that section entirely.
+
+Re-running the script always re-asks; the containers can be added later simply by re-running and answering "y".
+
+---
+
 ## 1. System Repositories & apt Packages
 
 ### Repositories added
@@ -47,7 +58,7 @@ Tools are marked per **OffSec's OSCP+ Exam Guide** (not my own judgement). OffSe
 | `sstimap` | 🚫 | **PROHIBITED** — SQLmap-class auto-exploit for SSTI |
 | `chisel-common-binaries` | ✅ | Prebuilt chisel binaries |
 | `golang-go` | ✅ | Go toolchain |
-| `docker.io` | ✅ | Docker engine (runs HackTricks persistent containers) |
+| `docker.io` | ✅ | Docker engine — only enabled if you answer "yes" to the air-gapped prompt (runs HackTricks + CyberChef persistent containers) |
 | `pipx` | ✅ | Isolated Python app installer |
 | `unzip`, `p7zip-full` | ✅ | Archive extraction |
 | `wget`, `curl` | ✅ | HTTP downloaders |
@@ -104,9 +115,9 @@ Note on `droopescan`: its `cement` dependency (old release) imports the Python 2
 | `/opt/ligolo-ng/proxy` | ✅ | Tunneling proxy (symlinked to `/usr/local/bin/ligolo-proxy`) |
 | `/opt/ligolo-ng/agents/linux/agent` | ✅ | Ligolo Linux agent |
 | `/opt/ligolo-ng/agents/windows/agent.exe` | ✅ | Ligolo Windows agent |
-| `/opt/hacktricks/` | ✅ | HackTricks — served at `http://localhost:3337` via Docker (persistent) |
-| `/opt/hacktricks-cloud/` | ✅ | HackTricks Cloud — served at `http://localhost:3338` via Docker (persistent) |
-| CyberChef (Docker) | ✅ | `ghcr.io/gchq/cyberchef:latest` — served at `http://localhost:3339` (persistent) |
+| `/opt/hacktricks/` | ✅ | HackTricks — served at `http://localhost:3337` via Docker (persistent) — **air-gapped install only** |
+| `/opt/hacktricks-cloud/` | ✅ | HackTricks Cloud — served at `http://localhost:3338` via Docker (persistent) — **air-gapped install only** |
+| CyberChef (Docker) | ✅ | `ghcr.io/gchq/cyberchef:latest` — served at `http://localhost:3339` (persistent) — **air-gapped install only** |
 | `/opt/XSStrike/` | 🚫 | **PROHIBITED** — SQLmap-class auto-exploit for XSS |
 | `/opt/XXEinjector/` | 🚫 | **PROHIBITED** — SQLmap-class auto-exploit for XXE |
 | `/opt/joomla-bruteforce/` | ✅ | Joomla admin login brute force — single-purpose, not auto-exploit |
@@ -124,7 +135,7 @@ Note on `droopescan`: its `cement` dependency (old release) imports the Python 2
 | `targetedKerberoast` | ✅ | Shim → `python3 /opt/targetedKerberoast/targetedKerberoast.py` |
 | `bloodhound-legacy` | ✅ | Shim → `/opt/BloodHound-Legacy/BloodHound --no-sandbox` |
 | `bloodhound-start`, `bloodhound-setup` | ✅ | BloodHound CE (from apt package `bloodhound`) |
-| `update-toolkit` | ✅ | Updates CyberChef + HackTricks (also runs weekly via systemd timer) |
+| `update-toolkit` | ✅ | Updates everything non-apt; CyberChef + HackTricks only on an air-gapped install (also runs weekly via systemd timer) |
 
 ### BloodHound — one-time setup
 
@@ -202,6 +213,8 @@ Vault/
 
 ### Persistent Docker services
 
+**Installed only if you answered "yes" to the air-gapped prompt at the start of the script.** On a normally-connected box, Docker is never enabled and none of this exists.
+
 All three auto-start on boot via `--restart unless-stopped`. Check with `sudo docker ps`.
 
 | Container | URL | Image |
@@ -217,6 +230,8 @@ Management:
 - Logs: `sudo docker logs -f <container>`
 
 ### Firefox bookmarks (enterprise policy)
+
+**Air-gapped installs only** (same condition as the Docker services above — no containers, no bookmarks).
 
 Added to the bookmarks toolbar via `policies.json` (survives profile resets). Restart Firefox to see them.
 
@@ -235,7 +250,7 @@ Policy files: `/usr/lib/firefox-esr/distribution/policies.json` and `/etc/firefo
 | apt tools | `sudo apt update && sudo apt upgrade` |
 | Everything else | `sudo update-toolkit` (also runs weekly via `update-toolkit.timer`) |
 
-`update-toolkit` covers: pipx tools, pip libraries, /opt git clones (XSStrike, XXEinjector, joomla-bruteforce, targetedKerberoast), all GitHub release binaries (including Obsidian and RustScan), raw GitHub scripts, CyberChef (docker pull), and HackTricks (git pull + container restart).
+`update-toolkit` covers: pipx tools, pip libraries, /opt git clones (XSStrike, XXEinjector, joomla-bruteforce, targetedKerberoast), all GitHub release binaries (including Obsidian and RustScan), raw GitHub scripts, and — only on an air-gapped install, marked by `/opt/.toolkit-airgapped` — CyberChef (docker pull) and HackTricks (git pull + container restart).
 
 ---
 
@@ -403,7 +418,7 @@ The OSCP+ line isn't "does it automate anything?" — it's "does it automate the
 | `ntpdate` | ✅ | Sync clock before Kerberos ops | apt (`ntpsec-ntpdate`) |
 | `rustscan` | ✅ | Fast port scanning | GitHub `.deb` |
 | `ligolo-proxy` | ✅ | Reverse tunneling | `/opt/ligolo-ng/` |
-| `update-toolkit` | ✅ | Update all non-apt tools (CyberChef, HackTricks, binaries, pipx) | `/usr/local/bin/` |
+| `update-toolkit` | ✅ | Update all non-apt tools (binaries, pipx; CyberChef/HackTricks if air-gapped) | `/usr/local/bin/` |
 | `7z` | ✅ | Archive extraction | apt |
 
 ---

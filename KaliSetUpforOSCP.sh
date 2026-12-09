@@ -30,6 +30,18 @@ gh_latest_tag() {
         | sed -E 's|.*/tag/||; s|/$||'
 }
 
+# ---- Air-gapped prompt -------------------------------------------------------
+# HackTricks and CyberChef are Docker-based offline references. Worth having
+# on a box with no internet access once deployed; just dead weight (disk,
+# bandwidth, an unused Docker install) on a normally-connected one where the
+# same sites are a browser tab away. Answer persisted to /opt/.toolkit-airgapped
+# so update-toolkit's weekly timer knows whether to bother with them later.
+read -rp "Is this Kali box air-gapped (no internet once deployed)? [y/N]: " AIRGAPPED_ANS < /dev/tty || AIRGAPPED_ANS="n"
+case "$AIRGAPPED_ANS" in
+    [yY]*) AIRGAPPED=true ;;
+    *)     AIRGAPPED=false ;;
+esac
+
 # ---- System update + core packages ------------------------------------------
 
 # Add the official Sublime Text repository (modern signed-by approach;
@@ -113,15 +125,23 @@ $SUDO pip install --break-system-packages \
 pipx ensurepath
 
 # ---- Docker service ---------------------------------------------------------
-# Enable so containers with --restart always survive reboots.
-log "Enabling Docker service..."
-$SUDO systemctl enable docker --now 2>/dev/null || warn "Could not enable Docker (non-systemd env?)"
+# Only needed for HackTricks/CyberChef (the only things in this script that
+# use Docker). Skipped entirely when not air-gapped, per the prompt above.
+if [ "$AIRGAPPED" = true ]; then
+    # Enable so containers with --restart always survive reboots.
+    log "Enabling Docker service..."
+    $SUDO systemctl enable docker --now 2>/dev/null || warn "Could not enable Docker (non-systemd env?)"
 
-# Add current user to the docker group so docker commands don't need sudo.
-# Takes effect on next login — for this session use: newgrp docker
-if ! groups "$USER" | grep -qw docker; then
-    $SUDO usermod -aG docker "$USER"
-    log "Added $USER to docker group (takes effect on next login)"
+    # Add current user to the docker group so docker commands don't need sudo.
+    # Takes effect on next login — for this session use: newgrp docker
+    if ! groups "$USER" | grep -qw docker; then
+        $SUDO usermod -aG docker "$USER"
+        log "Added $USER to docker group (takes effect on next login)"
+    fi
+
+    $SUDO mkdir -p /opt && $SUDO touch /opt/.toolkit-airgapped
+else
+    log "Not air-gapped — skipping Docker service enable (HackTricks/CyberChef not installed)."
 fi
 
 # ---- Rockyou ----------------------------------------------------------------
@@ -625,6 +645,8 @@ force_fetch "https://raw.githubusercontent.com/pentestmonkey/unix-privesc-check/
 force_fetch "https://raw.githubusercontent.com/xct/hashgrab/main/hashgrab.py"                             "$LIN_TOOLS/hashgrab.py"
 chmod +x "$LIN_TOOLS/lse.sh" "$LIN_TOOLS/unix-privesc-check" "$LIN_TOOLS/hashgrab.py" 2>/dev/null || true
 
+if [ -f /opt/.toolkit-airgapped ]; then
+
 # ---- 6. CyberChef (docker pull, restart only if new image) ------------------
 log "Checking CyberChef..."
 PULL_OUT=$(docker pull ghcr.io/gchq/cyberchef:latest 2>&1)
@@ -670,6 +692,10 @@ update_hacktricks() {
 update_hacktricks /opt/hacktricks       hacktricks       3337
 update_hacktricks /opt/hacktricks-cloud hacktricks-cloud 3338
 
+else
+    skip "CyberChef / HackTricks (not air-gapped — /opt/.toolkit-airgapped absent)"
+fi
+
 log "update-toolkit complete."
 UPDATE_SCRIPT
 
@@ -711,6 +737,8 @@ $SUDO systemctl daemon-reload
 $SUDO systemctl enable --now update-toolkit.timer 2>/dev/null \
     && log "update-toolkit timer enabled (weekly, persistent)" \
     || warn "Could not enable systemd timer (non-systemd env?)"
+
+if [ "$AIRGAPPED" = true ]; then
 
 # ---- CyberChef (Docker, pre-built image) ------------------------------------
 # Uses the official GHCR image — no build step needed.
@@ -875,6 +903,10 @@ hacktricks_container() {
 
 hacktricks_container hacktricks       3337 /opt/hacktricks
 hacktricks_container hacktricks-cloud 3338 /opt/hacktricks-cloud
+
+else
+    log "Not air-gapped — skipping CyberChef, HackTricks and their Firefox bookmarks."
+fi
 
 # ---- Toolkit (Windows + Linux pentest tools) --------------------------------
 # Stages binaries/scripts under ~/Toolkit so they're ready to serve to targets
@@ -1455,6 +1487,10 @@ cat <<EOF
         2. Browser once: http://localhost:7474 — set the neo4j password if not done above
         3. bloodhound-legacy   (connects to bolt://localhost:7687)
 
+EOF
+
+if [ "$AIRGAPPED" = true ]; then
+cat <<EOF
     CyberChef (Docker):
       - http://localhost:3339  (restarts automatically on reboot)
       - sudo docker ps | grep cyberchef
@@ -1478,6 +1514,13 @@ cat <<EOF
       - Manual:     sudo update-toolkit
       - Next run:   sudo systemctl list-timers update-toolkit.timer
 
+EOF
+else
+    echo "    Not air-gapped — CyberChef and HackTricks were skipped (no Docker containers installed)."
+    echo
+fi
+
+cat <<EOF
     Toolkit staged at $TOOLKIT:
       - Windows/{AD,EXEs}, top-level Windows, LinuxTools
       - Re-run the script anytime to refill missing tools (existing files are skipped)
