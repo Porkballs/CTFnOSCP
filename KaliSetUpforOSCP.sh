@@ -104,10 +104,22 @@ $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y \
 # kept out of the core apt list above: these live in contrib, and one missing
 # package there would abort the whole provisioning run under `set -e`.
 log "Installing Oracle TNS tooling (odat + sqlplus)..."
-$SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    odat \
-    oracle-instantclient-sqlplus \
-    || warn "Oracle TNS tooling did not install - check that 'contrib' is enabled in /etc/apt/sources.list"
+if $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y odat oracle-instantclient-sqlplus; then
+    # The Kali packages drop their libs under /usr/lib/oracle/<ver>/client64/lib
+    # but register no ld.so search path, so sqlplus dies with
+    # "error while loading shared libraries: libclntsh.so". Glob the version
+    # instead of pinning it - Kali currently ships 12.2 but has shipped 19.6.
+    ORACLE_LIB=$(ls -d /usr/lib/oracle/*/client64/lib 2>/dev/null | sort -V | tail -1)
+    if [ -n "$ORACLE_LIB" ]; then
+        echo "$ORACLE_LIB" | $SUDO tee /etc/ld.so.conf.d/oracle-instantclient.conf >/dev/null
+        $SUDO ldconfig
+        log "Registered Oracle client libs: $ORACLE_LIB"
+    else
+        warn "No /usr/lib/oracle/*/client64/lib found - sqlplus will not run until its libs are on the ld.so path"
+    fi
+else
+    warn "Oracle TNS tooling did not install - check that 'contrib' is enabled in /etc/apt/sources.list"
+fi
 
 # ---- Python deps ------------------------------------------------------------
 # Libraries (not applications), so pipx is the wrong tool. Install with pip

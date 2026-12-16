@@ -70,7 +70,7 @@ Re-running the script always re-asks; the containers can be added later simply b
 | `libkrb5-dev`, `krb5-config` | ✅ | Kerberos dev headers (for building `gssapi`, `ldeep`) |
 | `ntpsec-ntpdate` | ✅ | Time sync — required before Kerberos ops (KRB_AP_ERR_SKEW if drift >5 min) |
 | `odat` | ⚠️ | **RESTRICTED** — Oracle Database Attacking Tool. Enumeration modules (`sidguesser`, `passwordguesser`, `tnscmd`) are fine; the `all` module and the exploitation modules (`utlfile`, `dbmsscheduler`, `externaltable` → file write / RCE) automate the discovery → exploitation chain like SQLmap, and `tnspoison` is poisoning. Pulls in `oracle-instantclient-basic`/`-devel` (contrib) |
-| `oracle-instantclient-sqlplus` | ✅ | `sqlplus` CLI — manual Oracle TNS interaction once you have credentials |
+| `oracle-instantclient-sqlplus` | ✅ | `sqlplus` CLI — manual Oracle TNS interaction once you have credentials. The package registers no ld.so path, so the script writes `/etc/ld.so.conf.d/oracle-instantclient.conf` and runs `ldconfig`, otherwise `sqlplus` fails on `libclntsh.so` |
 
 ---
 
