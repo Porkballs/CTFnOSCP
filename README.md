@@ -69,6 +69,8 @@ Re-running the script always re-asks; the containers can be added later simply b
 | `krb5-user` | ✅ | Kerberos client — provides `kinit`, `klist`, `kdestroy` |
 | `libkrb5-dev`, `krb5-config` | ✅ | Kerberos dev headers (for building `gssapi`, `ldeep`) |
 | `ntpsec-ntpdate` | ✅ | Time sync — required before Kerberos ops (KRB_AP_ERR_SKEW if drift >5 min) |
+| `odat` | ⚠️ | **RESTRICTED** — Oracle Database Attacking Tool. Enumeration modules (`sidguesser`, `passwordguesser`, `tnscmd`) are fine; the `all` module and the exploitation modules (`utlfile`, `dbmsscheduler`, `externaltable` → file write / RCE) automate the discovery → exploitation chain like SQLmap, and `tnspoison` is poisoning. Pulls in `oracle-instantclient-basic`/`-devel` (contrib) |
+| `oracle-instantclient-sqlplus` | ✅ | `sqlplus` CLI — manual Oracle TNS interaction once you have credentials |
 
 ---
 
@@ -383,6 +385,7 @@ All ✅ for OSCP+ (utility scripts, editors, legacy tools).
 
 - ⚠️ **Metasploit** — allowed against ONE target only (Auxiliary, Exploit, Post modules or Meterpreter)
 - ⚠️ **Responder** — allowed in analyze-only mode (`-A`). **Poisoning/spoofing is prohibited**
+- ⚠️ **`odat`** — enumeration modules only (`sidguesser`, `passwordguesser`, `tnscmd`). The `all` module and the exploitation modules (`utlfile`, `dbmsscheduler`, `externaltable`) are SQLmap-class auto-exploit, and `tnspoison` is poisoning — do NOT run them
 - ⚠️ **No spoofing** — IP, ARP, DNS, NBNS, etc.
 
 **All the ⚡ tools I originally flagged are actually ✅ ALLOWED on OSCP+:**
@@ -400,6 +403,8 @@ The OSCP+ line isn't "does it automate anything?" — it's "does it automate the
 | `feroxbuster`, `gobuster` | ✅ | Content discovery | apt |
 | `wenum` | ✅ | Parameter fuzzing | pipx |
 | `netexec` (`nxc`) | ✅ | SMB/WinRM/LDAP/MSSQL | apt |
+| `odat` | ⚠️ | Oracle TNS enumeration (SID / credential guessing) — exploitation modules prohibited | apt |
+| `sqlplus` | ✅ | Oracle SQL client — manual interaction once you have creds | apt (`oracle-instantclient-sqlplus`) |
 | `eyewitness` | ✅ | Screenshot + header + default-cred recon | apt |
 | `bloodhound-start`, `bloodhound-legacy` | ✅ | AD attack-path analysis (CE / Legacy GUI) | apt / GitHub release |
 | `droopescan` | ✅ | CMS enumeration (Drupal/WordPress/Joomla/Silverstripe) | pipx |

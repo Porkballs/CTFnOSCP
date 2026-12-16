@@ -98,6 +98,17 @@ $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y \
     libldap2-dev \
     libssl-dev
 
+# ---- Oracle TNS tooling -----------------------------------------------------
+# odat pulls oracle-instantclient-basic/-devel (Kali contrib) in as dependencies;
+# sqlplus ships as a separate binary package from the same source. Deliberately
+# kept out of the core apt list above: these live in contrib, and one missing
+# package there would abort the whole provisioning run under `set -e`.
+log "Installing Oracle TNS tooling (odat + sqlplus)..."
+$SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    odat \
+    oracle-instantclient-sqlplus \
+    || warn "Oracle TNS tooling did not install - check that 'contrib' is enabled in /etc/apt/sources.list"
+
 # ---- Python deps ------------------------------------------------------------
 # Libraries (not applications), so pipx is the wrong tool. Install with pip
 # into the system Python (Kali enforces PEP 668, hence --break-system-packages).
